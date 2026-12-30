@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PDF test ilovasi</title>
+<meta name="claude:search" content="Test yechish ilovasi: PDF yoki matndagi savollarni yuklab, variantlarni tanlab yechasiz va natijani ko‘rasiz. A B C D va HEMIS formatlarini o‘qiydi. Quiz app from PDF.">
+<style>
+:root{color-scheme:light;--bg:#eef2f7;--card:#fff;--ink:#17233b;--mute:#5d6a82;--line:#c9d3e3;--pen:#2447c6;--ok:#14794a;--no:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101728;--card:#19233a;--ink:#e8edf8;--mute:#9dabc6;--line:#334264;--pen:#8ea6ff;--ok:#5fd39a;--no:#ff8f86}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101728;--card:#19233a;--ink:#e8edf8;--mute:#9dabc6;--line:#334264;--pen:#8ea6ff;--ok:#5fd39a;--no:#ff8f86}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:40rem;margin:auto;padding:1.25rem 1rem 3rem}
+h1{font-size:1.7rem;margin:.2rem 0 .5rem}
+p{color:var(--mute)}
+button,.file{font:inherit;cursor:pointer;border:1.5px solid var(--pen);background:var(--pen);color:var(--card);border-radius:8px;padding:.65rem 1.1rem;margin:.25rem .25rem .25rem 0;display:inline-block}
+button.alt{background:transparent;color:var(--pen)}
+.file input{position:absolute;opacity:0;width:1px}
+.file:focus-within,:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+textarea{width:100%;min-height:9rem;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.7rem}
+.q{background:var(--card);border-radius:10px;padding:1rem;margin:.8rem 0;border:1px solid var(--line);overflow-wrap:anywhere}
+.o{display:flex;gap:.7rem;width:100%;text-align:left;background:transparent;color:var(--ink);border-color:var(--line);margin:.4rem 0}
+.o i{flex:none;width:1.6rem;height:1.6rem;border-radius:50%;border:1.5px solid var(--pen);font:normal .85rem/1.45rem system-ui;text-align:center}
+.o.sel i{background:var(--pen);color:var(--card)}
+.o.ok{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.o.no{border-color:var(--no);box-shadow:inset 0 0 0 1px var(--no)}
+progress{width:100%;accent-color:var(--pen)}
+.err{color:var(--no)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+const app=document.getElementById('app'),L='ABCDEFGH';
+let bank=[],test=[],ans=[],cur=0;
+try{bank=JSON.parse(localStorage.getItem('bank'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('bank',JSON.stringify(bank))}catch(e){}};
+function el(tag,text,cls,fn){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;return e}
+const add=(...a)=>{const e=el(...a);app.append(e);return e};
+const clear=()=>{app.textContent='';scrollTo(0,0)};
+
+function parse(t){
+  t=t.replace(/\r/g,'');
+  if(/^\s*={4,}/m.test(t))return t.split(/\+{4,}/).map(b=>{
+    const p=b.split(/={4,}/).map(s=>s.trim()).filter(Boolean);
+    const o=p.slice(1);const c=o.findIndex(s=>s[0]==='#');
+    return{q:p[0],o:o.map(s=>s.replace(/^#\s*/,'')),c}
+  }).filter(x=>x.q&&x.o.length>1);
+  const key={};
+  const k=t.search(/^\s*(javoblar|kalit(lar)?|ответы|answers)\b/im);
+  if(k>=0){for(const m of t.slice(k).matchAll(/(\d+)\s*[-.):]\s*([A-HАВСЕ])(?![\p{L}])/giu))key[m[1]]=m[2];t=t.slice(0,k)}
+  t=t.replace(/[ \t]+(?=[*+#]?[B-H]\)\s)/g,'\n');
+  const res=[];let q=null,last=null;
+  const cyr={'А':0,'Б':1,'В':2,'Г':3,'Д':4};
+  const idx=ch=>{ch=ch.toUpperCase();return L.indexOf(ch)};
+  for(let line of t.split('\n')){
+    line=line.trim();if(!line)continue;let m;
+    if(m=line.match(/^(\d+)\s*[.)]\s*(.+)/)){q={n:m[1],q:m[2],o:[],c:-1};res.push(q);last='q'}
+    else if(q&&(m=line.match(/^([*+#])?\s*([A-Ha-hАБВГДа-гд])\s*[).]\s*(.+)/))){
+      let s=m[3],right=!!m[1];
+      if(/\s*[*+✓]$/.test(s)){right=true;s=s.replace(/\s*[*+✓]$/,'')}
+      if(right)q.c=q.o.length;
+      q.o.push(s);last='o'}
+    else if(q&&(m=line.match(/^(?:javob|to.?g.?ri javob|ответ|answer)\s*[:\-]\s*([A-HАБВГД])/i))){
+      const ch=m[1].toUpperCase();q.c=ch in cyr&&/[БГД]/.test(q.letters||ch)?cyr[ch]:idx(ch)}
+    else if(q){if(last==='q')q.q+=' '+line;else q.o[q.o.length-1]+=' '+line}
+  }
+  for(const x of res){const ch=(key[x.n]||'').toUpperCase();
+    if(ch&&x.c<0){const i=idx(ch);x.c=i>=0?i:({'А':0,'В':1,'С':2,'Е':4})[ch]??-1}
+    if(x.c>=x.o.length)x.c=-1}
+  return res.filter(x=>x.o.length>1);
+}
+
+async function readPdf(file){
+  const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
+  let out='';
+  for(let i=1;i<=doc.numPages;i++){
+    const c=await(await doc.getPage(i)).getTextContent();let y=null;
+    for(const it of c.items){
+      const ny=it.transform[5];
+      if(y!==null&&Math.abs(ny-y)>3)out+='\n';
+      out+=it.str;y=ny}
+    out+='\n'}
+  return out;
+}
+
+function load(text){
+  const r=parse(text);
+  if(!r.length){msg.textContent='Savollar topilmadi. Format namunasiga mosligini tekshiring. Rasm (skaner) ko‘rinishidagi PDF o‘qilmaydi.';return}
+  bank=r;save();review();
+}
+let msg;
+function home(){
+  clear();add('h1','PDF test ilovasi');
+  add('p','Test savollari bor PDF faylni tanlang.');
+  const lab=add('label','PDF tanlash','file'),f=el('input');f.type='file';f.accept='.pdf';lab.append(f);
+  f.onchange=async()=>{if(!f.files[0])return;msg.textContent='O‘qilmoqda…';
+    try{load(await readPdf(f.files[0]))}catch(e){msg.textContent='PDF ochilmadi. Boshqa faylni tanlang yoki matnni pastga joylang.'}};
+  if(bank.length)add('button',`Oxirgi test (${bank.length} savol)`,'alt',review);
+  msg=add('p','','err');
+  add('p','Yoki matnni shu yerga joylang:');
+  const ta=add('textarea');ta.placeholder='1. O‘zbekiston poytaxti?\nA) Samarqand\n*B) Toshkent\nC) Buxoro';
+  add('button','Matndan test tuzish','alt',()=>load(ta.value));
+  add('p','To‘g‘ri javobni variant oldiga * qo‘yib yoki oxirida “Javoblar: 1-B 2-A” deb yozing. HEMIS formati (++++, ====, #) ham o‘qiladi.');
+}
+function opt(box,text,i,cls,fn){const b=el('button','','o '+cls,fn);b.append(el('i',L[i]||i+1),el('span',text));box.append(b);return b}
+
+function review(){
+  clear();add('h1',bank.length+' ta savol topildi');
+  const miss=bank.filter(x=>x.c<0).length;
+  add('p',miss?`${miss} ta savolda to‘g‘ri javob belgilanmagan. Kerakli variantni bosib belgilang.`:'Javob noto‘g‘ri aniqlangan bo‘lsa, to‘g‘ri variantni bosing.');
+  add('button','Testni boshlash','',start);add('button','Boshqa fayl','alt',home);
+  bank.forEach((x,n)=>{const d=add('div','','q');d.append(el('b',n+1+'. '+x.q));
+    x.o.forEach((t,i)=>opt(d,t,i,x.c===i?'ok':'',()=>{x.c=i;save();[...d.querySelectorAll('.o')].forEach((b,j)=>b.classList.toggle('ok',j===i))}))});
+  add('button','Testni boshlash','',start);
+}
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function start(list){
+  test=mix([...(Array.isArray(list)?list:bank)]).map(x=>{const o=mix(x.o.map((t,i)=>({t,ok:i===x.c})));return{q:x.q,o:o.map(v=>v.t),c:o.findIndex(v=>v.ok),src:x}});
+  ans=[];cur=0;show();
+}
+function show(){
+  clear();const x=test[cur];
+  add('p',`Savol ${cur+1} / ${test.length}`);const p=add('progress');p.max=test.length;p.value=cur+1;
+  const d=add('div','','q');d.append(el('b',x.q));
+  x.o.forEach((t,i)=>opt(d,t,i,ans[cur]===i?'sel':'',()=>{ans[cur]=i;show()}));
+  if(cur)add('button','Orqaga','alt',()=>{cur--;show()});
+  if(cur<test.length-1)add('button','Keyingisi','',()=>{cur++;show()});
+  add('button','Yakunlash',cur<test.length-1?'alt':'',result);
+}
+function result(){
+  clear();const graded=test.filter(x=>x.c>=0),right=test.filter((x,i)=>x.c>=0&&ans[i]===x.c).length;
+  add('h1',graded.length?`${right} / ${graded.length} to‘g‘ri (${Math.round(right/graded.length*100)}%)`:'Test tugadi');
+  const wrong=test.filter((x,i)=>x.c>=0&&ans[i]!==x.c).map(x=>x.src);
+  add('button','Qayta yechish','',()=>start());
+  if(wrong.length)add('button','Xatolarni qayta yechish','alt',()=>start(wrong));
+  add('button','Boshqa test','alt',home);
+  test.forEach((x,n)=>{const d=add('div','','q');d.append(el('b',n+1+'. '+x.q));
+    x.o.forEach((t,i)=>opt(d,t,i,(x.c===i?'ok':ans[n]===i&&x.c>=0?'no':'')+(ans[n]===i?' sel':''),null))});
+}
+home();
+</script>
+</body>
+</html>
